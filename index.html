@@ -620,6 +620,7 @@ html{scroll-behavior:auto}
   });
 
   var form=document.getElementById("contactForm"),err=document.getElementById("formErr"),msg=document.getElementById("formMsg"),sendBtn=document.getElementById("sendBtn");
+  if(new URLSearchParams(window.location.search).get("sent")==="1"){msg.textContent="Sent \u2014 thank you. Your brief and attachments are on their way to happymapca@gmail.com.";msg.classList.add("show");}
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var fd=new FormData(form);
@@ -643,7 +644,22 @@ html{scroll-behavior:auto}
     out.append("I am a",type||"Not specified");out.append("budget",budget||"Not specified");
     out.append("Interested in",chosen.length?chosen.join(", "):"Not specified");
     out.append("brief",brief);
-    files.forEach(function(f){out.append("attachment",f);});
+    if(files.length){
+      // FormSubmit documents file uploads on the normal multipart POST, not the AJAX endpoint.
+      var uploadForm=document.createElement("form");
+      uploadForm.method="POST";uploadForm.action="https://formsubmit.co/happymapca@gmail.com";uploadForm.enctype="multipart/form-data";uploadForm.style.display="none";
+      var addField=function(n,v){var i=document.createElement("input");i.type="hidden";i.name=n;i.value=v;uploadForm.appendChild(i);};
+      addField("name",name);addField("email",email);addField("_replyto",email);
+      addField("I am a",type||"Not specified");addField("budget",budget||"Not specified");
+      addField("Interested in",chosen.length?chosen.join(", "):"Not specified");addField("brief",brief);
+      files.forEach(function(f,idx){
+        var input=document.createElement("input");input.type="file";input.name=idx===0?"attachment":"attachment"+(idx+1);
+        var dt=new DataTransfer();dt.items.add(f);input.files=dt.files;uploadForm.appendChild(input);
+      });
+      addField("_subject","HappyMap partnership \u2014 "+name);addField("_template","table");addField("_captcha","false");
+      addField("_next",window.location.origin+window.location.pathname+"?sent=1#contact");
+      document.body.appendChild(uploadForm);uploadForm.submit();return;
+    }
     out.append("_subject","HappyMap partnership \u2014 "+name);
     out.append("_template","table");out.append("_captcha","false");
     fetch("https://formsubmit.co/ajax/happymapca@gmail.com",{
