@@ -455,7 +455,7 @@ html{scroll-behavior:auto}
           <figcaption class="photo-tag">Bar Roma, Toronto — from the HappyMap camera roll. Co-founders Aimaan Shergill &amp; Ahana Jain.</figcaption>
         </figure>
       </div>
-      <form id="contactForm" novalidate>
+      <form id="contactForm" novalidate enctype="multipart/form-data">
         <label>Your name<input name="name" autocomplete="name" placeholder="Jordan Lee"></label>
         <label>Work email<input name="email" type="email" autocomplete="email" placeholder="jordan@brand.ca"></label>
         <label>I am a…
@@ -477,6 +477,7 @@ html{scroll-behavior:auto}
           </select>
         </label>
         <label>The brief<textarea name="brief" placeholder="Neighbourhood, dates, what success looks like…"></textarea></label>
+        <label>Attach your happy hour menu, photos or deck<input name="attachment" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx"><span style="font-size:13px;font-weight:400">Optional. PDF or images, up to 10 MB total.</span></label>
         <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <p class="err" id="formErr">Add your name, a valid email and a line about the brief, then send.</p>
         <button class="btn btn-orange" type="submit" id="sendBtn" style="justify-content:center">Send to happymapca@gmail.com</button>
@@ -624,9 +625,10 @@ html{scroll-behavior:auto}
     var fd=new FormData(form);
     var name=(fd.get("name")||"").toString().trim(),email=(fd.get("email")||"").toString().trim(),
         type=(fd.get("type")||"").toString(),budget=(fd.get("budget")||"").toString(),
-        brief=(fd.get("brief")||"").toString().trim(),honey=(fd.get("_honey")||"").toString();
+        brief=(fd.get("brief")||"").toString().trim(),honey=(fd.get("_honey")||"").toString(),files=fd.getAll("attachment").filter(function(f){return f&&f.size;});
     if(honey){return;}
     if(!(name&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)&&brief)){err.style.display="block";msg.classList.remove("show");return;}
+    if(files.reduce(function(a,f){return a+f.size;},0)>10*1024*1024){err.textContent="Attachments are over 10 MB total. Remove a file and send again.";err.style.display="block";msg.classList.remove("show");return;}
     err.style.display="none";
     var chosen=Object.keys(selected).map(function(id){return services.filter(function(x){return x.id===id;})[0].title;});
     var mailto="mailto:happymapca@gmail.com?subject="+
@@ -636,17 +638,18 @@ html{scroll-behavior:auto}
       (chosen.length?"\nInterested in: "+chosen.join(", "):"")+"\n\nBrief:\n"+brief+"\n");
     sendBtn.disabled=true;sendBtn.textContent="Sending\u2026";
     msg.classList.remove("show");
+    var out=new FormData();
+    out.append("name",name);out.append("email",email);out.append("_replyto",email);
+    out.append("I am a",type||"Not specified");out.append("budget",budget||"Not specified");
+    out.append("Interested in",chosen.length?chosen.join(", "):"Not specified");
+    out.append("brief",brief);
+    files.forEach(function(f){out.append("attachment",f);});
+    out.append("_subject","HappyMap partnership \u2014 "+name);
+    out.append("_template","table");out.append("_captcha","false");
     fetch("https://formsubmit.co/ajax/happymapca@gmail.com",{
       method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify({
-        name:name,email:email,_replyto:email,
-        "I am a":type||"Not specified",budget:budget||"Not specified",
-        "Interested in":chosen.length?chosen.join(", "):"Not specified",
-        brief:brief,
-        _subject:"HappyMap partnership \u2014 "+name,
-        _template:"table",_captcha:"false"
-      })
+      headers:{"Accept":"application/json"},
+      body:out
     }).then(function(r){
       if(!r.ok){throw new Error("send failed");}
       return r.json();
